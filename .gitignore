@@ -1,0 +1,12 @@
+/customer-service/node_modules
+/payment-service/node_modules
+/order-service/node_modules
+/product-service/node_modules
+/product-service/.env
+/customer-service/.env
+/payment-service/.env
+/order-service/.env
+/product-service/package-lock.json
+/customer-service/package-lock.json
+/payment-service/package-lock.json
+/order-service/package-lock.json

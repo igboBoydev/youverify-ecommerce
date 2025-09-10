@@ -1,0 +1,87 @@
+version: "3.9"
+
+services:
+  mongodb:
+    image: mongo:6
+    ports: ["27017:27017"]
+    volumes:
+      - mongo_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: ecommerce
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 10s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672" # mgmt UI: http://localhost:15672 (guest/guest)
+    healthcheck:
+      test: ["CMD", "rabbitmqctl", "status"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+
+  customer-service:
+    build: ./customer-service
+    environment:
+      MONGO_URL: mongodb://mongodb:27017/ecommerce
+      PORT: 3001
+    depends_on: [mongodb]
+    ports: ["3001:3001"]
+    command: ["sh", "-c", "node dist/index.js"]
+
+  product-service:
+    build: ./product-service
+    environment:
+      MONGO_URL: mongodb://mongodb:27017/ecommerce
+      PORT: 3002
+    depends_on: [mongodb]
+    ports: ["3002:3002"]
+    command: ["sh", "-c", "node dist/index.js"]
+
+  order-service:
+    build: ./order-service
+    environment:
+      MONGO_URL: mongodb://mongodb:27017/ecommerce
+      PORT: 3003
+      CUSTOMER_URL: http://customer-service:3001
+      PRODUCT_URL: http://product-service:3002
+      PAYMENT_URL: http://payment-service:3004
+    depends_on: [mongodb, customer-service, product-service, payment-service]
+    ports: ["3003:3003"]
+    command: ["sh", "-c", "node dist/index.js"]
+
+  payment-service:
+    build: ./payment-service
+    environment:
+      PORT: 3004
+      MONGO_URL: mongodb://mongodb:27017/ecommerce
+      RABBIT_URL: amqp://guest:guest@rabbitmq:5672
+      QUEUE_NAME: payments.tx
+    depends_on: 
+      rabbitmq:
+        condition: service_healthy 
+    ports: ["3004:3004"]
+
+  customer-seed:
+    build: ./customer-service
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    restart: "no"
+
+  product-seed:
+    build: ./product-service
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    restart: "no"
+
+
+volumes:
+  mongo_data:
